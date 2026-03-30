@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 URL Shortener</h1>
+        <p class="subtitle">Make your long URLs short and shareable</p>
+
+        <form id="shortenForm">
+            <div class="form-group">
+                <label for="urlInput">Enter your URL</label>
+                <input 
+                    type="url" 
+                    id="urlInput" 
+                    placeholder="https://example.com/very/long/url" 
+                    required
+                    autocomplete="off"
+                >
+            </div>
+            <button type="submit" id="submitBtn">Shorten URL</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="result" id="result">
+            <div class="result-label">Shortened URL</div>
+            <div class="result-value">
+                <input type="text" id="shortUrlInput" readonly>
+                <button type="button" class="copy-btn" id="copyBtn">Copy</button>
+            </div>
+            <div class="success-message" id="successMessage">✓ Copied to clipboard!</div>
+
+            <div class="result-label" style="margin-top: 15px;">Original URL</div>
+            <div class="original-url" id="originalUrl"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8080';
+
+        const form = document.getElementById('shortenForm');
+        const urlInput = document.getElementById('urlInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const result = document.getElementById('result');
+        const shortUrlInput = document.getElementById('shortUrlInput');
+        const originalUrl = document.getElementById('originalUrl');
+        const copyBtn = document.getElementById('copyBtn');
+        const successMessage = document.getElementById('successMessage');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await shortenUrl();
+        });
+
+        copyBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(shortUrlInput.value);
+                successMessage.classList.add('show');
+                setTimeout(() => {
+                    successMessage.classList.remove('show');
+                }, 2000);
+            } catch (err) {
+                console.error('Failed to copy:', err);
+            }
+        });
+
+        async function shortenUrl() {
+            const url = urlInput.value.trim();
+
+            if (!url) {
+                showError('Please enter a valid URL');
+                return;
+            }
+
+            clearMessages();
+            loading.style.display = 'block';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/shorten`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || `HTTP ${response.status}: Failed to shorten URL`);
+                }
+
+                const data = await response.json();
+                displayResult(data);
+            } catch (err) {
+                showError(err.message || 'Failed to shorten URL. Please try again.');
+                console.error('Error:', err);
+            } finally {
+                loading.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        }
+
+        function displayResult(data) {
+            shortUrlInput.value = data.shortUrl;
+            originalUrl.textContent = data.originalUrl;
+            result.classList.add('show');
+            urlInput.focus();
+        }
+
+        function showError(message) {
+            error.textContent = message;
+            error.classList.add('show');
+        }
+
+        function clearMessages() {
+            error.classList.remove('show');
+            result.classList.remove('show');
+            successMessage.classList.remove('show');
+        }
+    </script>
+</body>
+</html>
